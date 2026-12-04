@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gradient Cross</title>
+<style>
+:root{--bg:#f6f3ee;--ink:#1d1b19;--muted:#7a746c;--cell:52px;--gap:6px;--r:10px}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;-webkit-user-select:none;user-select:none}
+header{width:100%;max-width:720px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 20px 6px;flex-wrap:wrap}
+h1{font-size:22px;margin:0;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.logo{width:22px;height:22px;border-radius:6px;border:2px solid var(--ink);background:linear-gradient(135deg,#f3eebd,#ef6b55 50%,#3d78b8);transform:rotate(-8deg)}
+.bar{display:flex;gap:8px;align-items:center}
+#moves{color:var(--muted);font-size:14px;margin-right:6px}
+button{font:inherit;font-size:14px;font-weight:600;border:2px solid var(--ink);background:#fff;color:var(--ink);border-radius:10px;padding:6px 12px;cursor:pointer}
+button:hover{background:var(--ink);color:#fff}
+.tabs{display:flex;background:#e6e0d6;border-radius:12px;padding:3px}
+.tab{border:none;background:transparent;padding:6px 16px;border-radius:9px;color:var(--muted)}
+.tab:hover{background:rgba(0,0,0,.06);color:var(--ink)}
+.tab.active{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.sub{width:100%;max-width:720px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 20px 10px;flex-wrap:wrap}
+#info{font-size:14px;font-weight:600}
+#info small{font-weight:400;color:var(--muted);margin-left:8px}
+.hidden{display:none!important}
+.help{max-width:720px;width:100%;padding:0 20px;color:var(--muted);font-size:14px;margin:0}
+#boardWrap{padding:22px 16px 8px;display:flex;justify-content:center;width:100%}
+#board{display:grid;gap:var(--gap);grid-template-columns:repeat(var(--cols),var(--cell));grid-template-rows:repeat(var(--rows),var(--cell))}
+.slot{border-radius:var(--r);border:2px dashed #cbc3b6;background:rgba(255,255,255,.55);position:relative;transition:transform .12s,border-color .12s}
+.slot.over{border-color:var(--ink);border-style:solid;transform:scale(1.07)}
+.tile{width:var(--cell);height:var(--cell);border-radius:var(--r);border:2px solid var(--ink);cursor:grab;touch-action:none;position:relative;transition:transform .12s,box-shadow .12s,border-color .4s,border-radius .4s}
+.slot>.tile{position:absolute;left:-2px;top:-2px}
+.tile:not(.locked):hover{transform:translateY(-2px)}
+.tile.selected{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
+.tile.locked{cursor:default}
+.tile.locked::after{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:var(--ink);opacity:.7;left:50%;top:50%;transform:translate(-50%,-50%)}
+.tile.dragging{opacity:.2}
+.ghost{position:fixed;pointer-events:none;z-index:10;margin:0;transform:translate(-50%,-50%) scale(1.12) rotate(-4deg);box-shadow:0 12px 26px rgba(0,0,0,.25)}
+#msg{min-height:24px;font-size:15px;font-weight:600;margin:6px 0 10px;text-align:center}
+#bank{display:flex;flex-wrap:wrap;gap:var(--gap);justify-content:center;align-content:flex-start;width:calc(100% - 32px);max-width:720px;min-height:calc(var(--cell) + 32px);padding:14px;margin:0 16px 28px;border-radius:16px;background:#ebe5dc;border:2px dashed transparent;transition:border-color .12s}
+#bank.over{border-color:var(--ink)}
+#bank:empty::before{content:"Tray empty";color:var(--muted);font-size:14px;align-self:center;margin:auto}
+#board.solved .tile{border-color:rgba(0,0,0,.12);border-radius:6px;animation:pop .5s ease both}
+#board.solved .tile.locked::after{opacity:0}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.16)}100%{transform:scale(1)}}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="logo"></span>Gradient Cross</h1>
+  <div class="tabs">
+    <button class="tab" data-mode="daily">Daily</button>
+    <button class="tab" data-mode="practice">Practice</button>
+  </div>
+</header>
+<div class="sub">
+  <span id="info"></span>
+  <div class="bar">
+    <span id="moves">0 moves</span>
+    <button id="reset" title="Put all tiles back in the tray">Reset</button>
+    <button id="new">New puzzle</button>
+    <button id="share">Share result</button>
+  </div>
+</div>
+<p class="help">Drag tiles from the tray onto the board so each of the three lines becomes a smooth gradient. Tiles with a dot are locked. You can also tap a tile and then tap a slot.</p>
+<div id="boardWrap"><div id="board"></div></div>
+<div id="msg"></div>
+<div id="bank"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+/* ---------- Random source: seeded for the daily puzzle, Math.random for practice ---------- */
+let R = Math.random;
+function seeded(str) {
+  let h = 1779033703 ^ str.length;
+  for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+  let a = h >>> 0;
+  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const rnd = (a, b) => a + Math.floor(R() * (b - a + 1));
+const pick = a => a[Math.floor(R() * a.length)];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/* ---------- Amsterdam calendar ---------- */
+function amsParts() {
+  const p = {};
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date()).forEach(x => p[x.type] = x.value);
+  return p;
+}
+function amsDate() { const p = amsParts(); return `${p.year}-${p.month}-${p.day}`; }
+function dailyNumber(date) { return Math.round((Date.parse(date + 'T00:00:00Z') - Date.parse('2026-12-01T00:00:00Z')) / 864e5) + 1; }
+function untilMidnight() {
+  const p = amsParts();
+  const left = 86400 - (+p.hour * 3600 + +p.minute * 60 + +p.second);
+  const h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), s = left % 60;
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+
+/* ---------- Layout: three crossing lines, crossword style ---------- */
+function genLayout() {
+  for (;;) {
+    const L1 = rnd(4, 9), L2 = rnd(4, 9), L3 = rnd(4, 9);
+    const a = rnd(0, L1 - 1), b = rnd(0, L2 - 1);
+    const lines = [
+      Array.from({ length: L1 }, (_, i) => [i, 0]),          // horizontal
+      Array.from({ length: L2 }, (_, j) => [a, j - b])       // vertical, crosses line 1
+    ];
+    if (R() < 0.5) {                                          // horizontal, crosses line 2
+      const rows = [];
+      for (let j = 0; j < L2; j++) if (Math.abs(j - b) >= 2) rows.push(j - b);
+      if (!rows.length) continue;
+      const y3 = pick(rows), c = rnd(0, L3 - 1);
+      lines.push(Array.from({ length: L3 }, (_, i) => [a - c + i, y3]));
+    } else {                                                  // vertical, crosses line 1
+      const cols = [];
+      for (let i = 0; i < L1; i++) if (Math.abs(i - a) >= 2) cols.push(i);
+      if (!cols.length) continue;
+      const x3 = pick(cols), c = rnd(0, L3 - 1);
+      lines.push(Array.from({ length: L3 }, (_, j) => [x3, j - c]));
+    }
+    const all = lines.flat();
+    const minX = Math.min(...all.map(p => p[0])), maxX = Math.max(...all.map(p => p[0]));
+    const minY = Math.min(...all.map(p => p[1])), maxY = Math.max(...all.map(p => p[1]));
+    const W = maxX - minX + 1, H = maxY - minY + 1;
+    if (W > 10 || H > 10) continue;
+    lines.forEach(ln => ln.forEach(p => { p[0] -= minX; p[1] -= minY; }));
+    return { lines, W, H };
+  }
+}
+
+/* ---------- Colour: bilinear field in OKLab, so every row/column is a linear gradient ---------- */
+function lab2rgb([L, A, B]) {
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s = (L - 0.0894841775 * A - 1.2914855480 * B) ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+   -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+   -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+  ];
+}
+function rgb2hex(lin) {
+  return '#' + lin.map(v => {
+    v = Math.min(1, Math.max(0, v));
+    v = v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055;
+    return Math.round(v * 255).toString(16).padStart(2, '0');
+  }).join('');
+}
+function genColors(W, H, cells) {
+  for (let t = 0; t < 2000; t++) {
+    const minDist = t < 1500 ? 0.032 : 0.024;
+    const h0 = R() * 360, dir = R() < 0.5 ? 1 : -1, rot = rnd(0, 3);
+    const Ls = [0.93, 0.72, 0.5, 0.7];
+    const corners = [0, 1, 2, 3].map(i => {
+      const L = Ls[(i + rot) % 4] + (R() - 0.5) * 0.04;
+      const C = 0.09 + R() * 0.07;
+      const h = (h0 + dir * i * (75 + R() * 30)) * Math.PI / 180;
+      const q = v => Math.round(v * 1e4) / 1e4; // quantise so every browser gets identical colours
+      return [q(L), q(C * Math.cos(h)), q(C * Math.sin(h))];
+    }); // TL, TR, BR, BL
+    const labs = cells.map(c => {
+      const u = c.x / (W - 1), v = c.y / (H - 1);
+      return [0, 1, 2].map(k =>
+        (1 - u) * (1 - v) * corners[0][k] + u * (1 - v) * corners[1][k] +
+        u * v * corners[2][k] + (1 - u) * v * corners[3][k]);
+    });
+    const rgbs = labs.map(lab2rgb);
+    if (rgbs.some(c => c.some(v => v < -0.01 || v > 1.01))) continue;
+    let ok = true;
+    for (let i = 0; i < labs.length && ok; i++)
+      for (let j = i + 1; j < labs.length; j++) {
+        const d = Math.hypot(labs[i][0] - labs[j][0], labs[i][1] - labs[j][1], labs[i][2] - labs[j][2]);
+        if (d < minDist) { ok = false; break; }
+      }
+    if (ok) return rgbs.map(rgb2hex);
+  }
+  return null;
+}
+
+/* ---------- Game state ---------- */
+let G, mode;
+const games = {};
+
+function buildGame(seed) {
+  R = seed ? seeded('gradient-cross:' + seed) : Math.random;
+  let layout, cells, hexes;
+  do {
+    layout = genLayout();
+    cells = new Map();
+    layout.lines.forEach((ln, li) => ln.forEach(([x, y]) => {
+      const k = x + ',' + y;
+      if (!cells.has(k)) cells.set(k, { key: k, x, y, lines: [] });
+      cells.get(k).lines.push(li);
+    }));
+    hexes = genColors(layout.W, layout.H, [...cells.values()]);
+  } while (!hexes);
+  [...cells.values()].forEach((c, i) => c.hex = hexes[i]);
+
+  // Lock one end of line 1 and one end of line 3 (never a crossing cell)
+  const lockFrom = ln => {
+    const ends = [ln[0], ln[ln.length - 1]].map(p => p.join(',')).filter(k => cells.get(k).lines.length === 1);
+    return pick(ends.length ? ends : ln.map(p => p.join(',')).filter(k => cells.get(k).lines.length === 1));
+  };
+  const locked = [lockFrom(layout.lines[0]), lockFrom(layout.lines[2])];
+
+  const tiles = [], place = {}, bank = [];
+  for (const c of cells.values()) {
+    const id = tiles.length;
+    c.locked = locked.includes(c.key);
+    tiles.push({ id, hex: c.hex, locked: c.locked });
+    if (c.locked) place[c.key] = id; else { place[c.key] = null; bank.push(id); }
+  }
+  const g = { W: layout.W, H: layout.H, cells, tiles, place, bank: shuffle(bank), moves: 0, sel: null, solved: false };
+  R = Math.random;
+  return g;
+}
+
+function loadDaily() {
+  const date = amsDate();
+  const g = buildGame(date);
+  g.date = date;
+  const saved = store.get('gc-daily');
+  if (saved && saved.date === date) Object.assign(g, { place: saved.place, bank: saved.bank, moves: saved.moves, solved: saved.solved });
+  games.daily = g;
+}
+
+function save() {
+  if (G === games.daily) store.set('gc-daily', { date: G.date, place: G.place, bank: G.bank, moves: G.moves, solved: G.solved });
+}
+
+function setMode(m) {
+  mode = m;
+  store.set('gc-mode', m);
+  if (m === 'daily' && (!games.daily || games.daily.date !== amsDate())) loadDaily();
+  if (m === 'practice' && !games.practice) games.practice = buildGame(null);
+  G = games[m];
+  G.sel = null;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.mode === m));
+  render();
+}
+
+function newPractice() {
+  games.practice = buildGame(null);
+  setMode('practice');
+}
+
+function resetGame() {
+  if (G.solved && mode === 'daily') return;
+  for (const c of G.cells.values()) if (!c.locked && G.place[c.key] != null) { G.bank.push(G.place[c.key]); G.place[c.key] = null; }
+  shuffle(G.bank); G.moves = 0; G.sel = null; G.solved = false;
+  save(); render();
+}
+
+function locOf(id) {
+  for (const k in G.place) if (G.place[k] === id) return k;
+  return 'bank';
+}
+
+function moveTo(id, to) {
+  const from = locOf(id);
+  G.sel = null;
+  if (to === from || (to !== 'bank' && G.cells.get(to).locked)) { render(); return; }
+  if (to === 'bank') {
+    G.place[from] = null; G.bank.push(id);
+  } else {
+    const ex = G.place[to];
+    G.place[to] = id;
+    if (from === 'bank') {
+      const i = G.bank.indexOf(id);
+      if (ex != null) G.bank.splice(i, 1, ex); else G.bank.splice(i, 1);
+    } else G.place[from] = ex;
+  }
+  G.moves++;
+  if (wrongCount() === 0) G.solved = true;
+  save();
+  render();
+}
+
+function wrongCount() {
+  const cells = [...G.cells.values()];
+  if (cells.some(c => G.place[c.key] == null)) return -1;
+  return cells.filter(c => G.tiles[G.place[c.key]].hex !== c.hex).length;
+}
+
+function updateText() {
+  const daily = mode === 'daily';
+  $('#info').innerHTML = daily
+    ? `Daily #${dailyNumber(G.date)}<small>New puzzle in ${untilMidnight()} (Amsterdam midnight)</small>`
+    : `Practice<small>A fresh random puzzle every time</small>`;
+  const w = wrongCount();
+  let msg = '';
+  if (G.solved) msg = daily ? `Solved today's puzzle in ${G.moves} moves 🎉` : `Solved in ${G.moves} moves 🎉`;
+  else if (w > 0) msg = `Almost. ${w} tile${w > 1 ? 's are' : ' is'} out of place.`;
+  $('#msg').textContent = msg;
+}
+
+/* ---------- Rendering ---------- */
+function tileEl(id) {
+  const t = G.tiles[id];
+  const d = document.createElement('div');
+  d.className = 'tile' + (t.locked ? ' locked' : '') + (G.sel === id ? ' selected' : '');
+  d.style.background = t.hex;
+  d.dataset.tile = id;
+  return d;
+}
+
+function render() {
+  const avail = Math.min(window.innerWidth - 32, 640);
+  const cell = Math.max(28, Math.min(58, Math.floor((avail - (G.W - 1) * 6) / G.W)));
+  document.documentElement.style.setProperty('--cell', cell + 'px');
+  const board = $('#board');
+  board.style.setProperty('--cols', G.W);
+  board.style.setProperty('--rows', G.H);
+  board.classList.toggle('solved', G.solved);
+  board.innerHTML = '';
+  for (const c of G.cells.values()) {
+    const s = document.createElement('div');
+    s.className = 'slot';
+    s.dataset.slot = c.key;
+    s.style.gridColumn = c.x + 1;
+    s.style.gridRow = c.y + 1;
+    const id = G.place[c.key];
+    if (id != null) {
+      const t = tileEl(id);
+      if (G.solved) t.style.animationDelay = (c.x + c.y) * 45 + 'ms';
+      s.appendChild(t);
+    }
+    board.appendChild(s);
+  }
+  const bank = $('#bank');
+  bank.innerHTML = '';
+  G.bank.forEach(id => bank.appendChild(tileEl(id)));
+  $('#moves').textContent = `${G.moves} move${G.moves === 1 ? '' : 's'}`;
+  $('#new').classList.toggle('hidden', mode !== 'practice');
+  $('#share').classList.toggle('hidden', !(mode === 'daily' && G.solved));
+  $('#reset').classList.toggle('hidden', mode === 'daily' && G.solved);
+  updateText();
+}
+
+/* ---------- Drag & drop (mouse + touch) and tap-to-place ---------- */
+let drag = null;
+function dropTargetAt(x, y) {
+  const el = document.elementFromPoint(x, y);
+  if (!el) return null;
+  const slot = el.closest('.slot');
+  if (slot) return G.cells.get(slot.dataset.slot).locked ? null : { key: slot.dataset.slot, el: slot };
+  const bank = el.closest('#bank');
+  if (bank) return { key: 'bank', el: bank };
+  return null;
+}
+function clearOver() { document.querySelectorAll('.over').forEach(e => e.classList.remove('over')); }
+
+document.addEventListener('pointerdown', e => {
+  if (!G || G.solved || e.button > 0) return;
+  const t = e.target.closest('.tile');
+  if (!t) {
+    if (G.sel == null) return;
+    const slot = e.target.closest('.slot');
+    if (slot) moveTo(G.sel, slot.dataset.slot);
+    else if (e.target.closest('#bank')) moveTo(G.sel, 'bank');
+    else { G.sel = null; render(); }
+    return;
+  }
+  const id = +t.dataset.tile;
+  if (G.tiles[id].locked) return;
+  e.preventDefault();
+  drag = { id, el: t, x0: e.clientX, y0: e.clientY, moved: false, ghost: null, target: null };
+});
+
+document.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) {
+    drag.moved = true;
+    G.sel = null;
+    document.querySelectorAll('.tile.selected').forEach(x => x.classList.remove('selected'));
+    drag.ghost = drag.el.cloneNode(true);
+    drag.ghost.classList.add('ghost');
+    document.body.appendChild(drag.ghost);
+    drag.el.classList.add('dragging');
+  }
+  if (!drag.moved) return;
+  drag.ghost.style.left = e.clientX + 'px';
+  drag.ghost.style.top = e.clientY + 'px';
+  clearOver();
+  drag.target = dropTargetAt(e.clientX, e.clientY);
+  if (drag.target) drag.target.el.classList.add('over');
+});
+
+function endDrag(e, cancelled) {
+  if (!drag) return;
+  const d = drag; drag = null;
+  clearOver();
+  if (d.ghost) d.ghost.remove();
+  if (d.moved) {
+    if (!cancelled && d.target) moveTo(d.id, d.target.key); else render();
+    return;
+  }
+  if (cancelled) return;
+  // Tap
+  if (G.sel == null) G.sel = d.id;
+  else if (G.sel === d.id) G.sel = null;
+  else {
+    const slot = d.el.closest('.slot');
+    if (slot) { moveTo(G.sel, slot.dataset.slot); return; }
+    if (locOf(G.sel) !== 'bank') { moveTo(G.sel, locOf(d.id)); return; }
+    G.sel = d.id;
+  }
+  render();
+}
+document.addEventListener('pointerup', e => endDrag(e, false));
+document.addEventListener('pointercancel', e => endDrag(e, true));
+
+$('#new').addEventListener('click', newPractice);
+$('#reset').addEventListener('click', resetGame);
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => setMode(t.dataset.mode)));
+$('#share').addEventListener('click', async () => {
+  const text = `Gradient Cross Daily #${dailyNumber(G.date)} solved in ${G.moves} moves 🎨`;
+  const btn = $('#share');
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied!'; }
+  catch { window.prompt('Copy your result:', text); }
+  setTimeout(() => btn.textContent = 'Share result', 1500);
+});
+window.addEventListener('resize', () => G && render());
+
+// Tick: countdown, and roll over to the new daily puzzle at Amsterdam midnight
+setInterval(() => {
+  if (!G || drag) return;
+  if (mode === 'daily' && G.date !== amsDate()) { loadDaily(); G = games.daily; render(); }
+  else updateText();
+}, 1000);
+
+setMode(store.get('gc-mode') === 'practice' ? 'practice' : 'daily');
+</script>
+</body>
