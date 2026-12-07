@@ -31,6 +31,12 @@ button:active{transform:scale(.96)}
 #info small{font-size:12px;font-weight:400;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar{display:flex;gap:8px;align-items:center;flex:none}
 #moves{color:var(--muted);font-size:13px;margin-right:2px;white-space:nowrap}
+#streak{display:inline-flex;align-items:center;gap:3px;font-size:15px;font-weight:700;color:var(--ink);margin-right:4px;cursor:default}
+#streak svg{width:22px;height:22px;flex:none;overflow:visible}
+#streak .fo{fill:#ef6b55}#streak .fi{fill:#f6c35b}
+#streak.off{color:var(--muted)}#streak.off .fo{fill:#d6cec2}#streak.off .fi{fill:#ece6dc}
+#streak.bump svg{animation:flare .9s ease}
+@keyframes flare{0%{transform:scale(1)}30%{transform:scale(1.45) rotate(-8deg)}60%{transform:scale(.92)}100%{transform:scale(1)}}
 .hidden{display:none!important}
 .help{padding:2px 16px 0;color:var(--muted);font-size:13px;margin:0;line-height:1.35}
 #boardWrap{flex:1 1 auto;min-height:0;width:100%;max-width:720px;padding:12px 12px 4px;display:flex;align-items:center;justify-content:center}
@@ -78,6 +84,7 @@ button:active{transform:scale(.96)}
 <div class="sub">
   <div id="info"></div>
   <div class="bar">
+    <span id="streak" class="off"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fo" stroke="#1d1b19" stroke-width="1.6" stroke-linejoin="round" d="M12.5 2.2c.6 3 3 4.6 4.6 7 1 1.5 1.6 3.1 1.6 4.8a6.7 6.7 0 0 1-13.4 0c0-2.4 1.1-4.4 2.7-5.9.1 1.6.8 2.9 2 3.6-.4-3.6.4-6.6 2.5-9.5z"/><path class="fi" d="M12.2 12.2c1.3 1.4 2.9 2.4 2.9 4.4a3.1 3.1 0 0 1-6.2 0c0-1.2.6-2.2 1.4-3 .2.8.6 1.3 1.2 1.5-.1-1 .1-2 .7-2.9z"/></svg><b id="streakN">0</b></span>
     <span id="moves">0 moves</span>
     <button id="reset" title="Put all tiles back in the tray">Reset</button>
     <button id="new">New</button>
@@ -248,7 +255,33 @@ function loadDaily() {
   g.date = date;
   const saved = store.get('gc-daily');
   if (saved && saved.date === date) Object.assign(g, { place: saved.place, bank: saved.bank, moves: saved.moves, solved: saved.solved });
+  if (g.solved) recordStreak(date);   // counts a puzzle solved before streaks existed
   games.daily = g;
+}
+
+/* ---------- Daily streak ---------- */
+function prevDate(d) { return new Date(Date.parse(d + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10); }
+function streakData() { return store.get('gc-streak') || { count: 0, last: null, best: 0 }; }
+function recordStreak(date) {
+  const s = streakData();
+  if (s.last === date) return false;
+  s.count = s.last === prevDate(date) ? s.count + 1 : 1;
+  s.last = date;
+  s.best = Math.max(s.best || 0, s.count);
+  store.set('gc-streak', s);
+  return true;
+}
+function streakNow() {
+  const s = streakData(), today = amsDate();
+  const alive = s.last === today || s.last === prevDate(today);   // missed yesterday → back to 0
+  return { count: alive ? s.count : 0, doneToday: s.last === today, best: s.best || 0 };
+}
+function renderStreak(bump) {
+  const st = streakNow(), el = $('#streak');
+  $('#streakN').textContent = st.count;
+  el.classList.toggle('off', !st.doneToday);
+  el.title = (st.doneToday ? `${st.count}-day streak. Come back tomorrow!` : st.count ? `${st.count}-day streak. Solve today's daily to keep it going.` : `Solve today's daily to start a streak.`) + (st.best ? ` Best: ${st.best}.` : '');
+  if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 }
 
 function save() {
@@ -299,8 +332,10 @@ function moveTo(id, to) {
   }
   G.moves++;
   if (wrongCount() === 0) G.solved = true;
+  const bump = G.solved && G === games.daily && recordStreak(G.date);
   save();
   render();
+  if (bump) renderStreak(true);
 }
 
 function wrongCount() {
@@ -310,13 +345,18 @@ function wrongCount() {
 }
 
 function updateText() {
+  renderStreak(false);
   const daily = mode === 'daily';
   $('#info').innerHTML = daily
     ? `Daily #${dailyNumber(G.date)}<small>Next in ${untilMidnight()}</small>`
     : `Practice<small>Random puzzles</small>`;
   const w = wrongCount();
   let msg = '';
-  if (G.solved) msg = daily ? `Solved today's puzzle in ${G.moves} moves 🎉` : `Solved in ${G.moves} moves 🎉`;
+  if (G.solved) {
+    const s = streakNow().count;
+    const mv = `${G.moves} move${G.moves === 1 ? "" : "s"}`;
+    msg = daily ? `Solved in ${mv} · ${s}-day streak 🔥` : `Solved in ${mv} 🎉`;
+  }
   else if (w > 0) msg = `Almost. ${w} tile${w > 1 ? 's are' : ' is'} out of place.`;
   $('#msg').textContent = msg;
 }
@@ -490,7 +530,7 @@ $('#new').addEventListener('click', newPractice);
 $('#reset').addEventListener('click', resetGame);
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => setMode(t.dataset.mode)));
 $('#share').addEventListener('click', async () => {
-  const text = `Gradient Cross Daily #${dailyNumber(G.date)} solved in ${G.moves} moves 🎨`;
+  const text = `Gradient Cross Daily #${dailyNumber(G.date)} solved in ${G.moves} moves 🎨 Streak: ${streakNow().count} 🔥`;
   const btn = $('#share');
   try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied!'; }
   catch { window.prompt('Copy your result:', text); }
