@@ -2,47 +2,69 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ee">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Gradient Cross</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Gradient Cross">
 <style>
-:root{--bg:#f6f3ee;--ink:#1d1b19;--muted:#7a746c;--cell:52px;--gap:6px;--r:10px}
+:root{--bg:#f6f3ee;--ink:#1d1b19;--muted:#7a746c;--cell:52px;--bt:46px;--gap:6px;--r:10px;--br:9px}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;-webkit-user-select:none;user-select:none}
-header{width:100%;max-width:720px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 20px 6px;flex-wrap:wrap}
-h1{font-size:22px;margin:0;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
-.logo{width:22px;height:22px;border-radius:6px;border:2px solid var(--ink);background:linear-gradient(135deg,#f3eebd,#ef6b55 50%,#3d78b8);transform:rotate(-8deg)}
-.bar{display:flex;gap:8px;align-items:center}
-#moves{color:var(--muted);font-size:14px;margin-right:6px}
-button{font:inherit;font-size:14px;font-weight:600;border:2px solid var(--ink);background:#fff;color:var(--ink);border-radius:10px;padding:6px 12px;cursor:pointer}
-button:hover{background:var(--ink);color:#fff}
-.tabs{display:flex;background:#e6e0d6;border-radius:12px;padding:3px}
-.tab{border:none;background:transparent;padding:6px 16px;border-radius:9px;color:var(--muted)}
-.tab:hover{background:rgba(0,0,0,.06);color:var(--ink)}
-.tab.active{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.sub{width:100%;max-width:720px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 20px 10px;flex-wrap:wrap}
-#info{font-size:14px;font-weight:600}
-#info small{font-weight:400;color:var(--muted);margin-left:8px}
+html{height:100%;overflow:hidden;-webkit-text-size-adjust:100%}
+body{margin:0;position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--ink);font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header,.sub,.help{width:100%;max-width:720px;flex:none}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 16px 4px}
+h1{font-size:21px;margin:0;letter-spacing:-.01em;display:flex;align-items:center;gap:9px;white-space:nowrap}
+.logo{width:20px;height:20px;border-radius:6px;border:2px solid var(--ink);background:linear-gradient(135deg,#f3eebd,#ef6b55 50%,#3d78b8);transform:rotate(-8deg);flex:none}
+button{font:inherit;font-size:14px;font-weight:600;border:2px solid var(--ink);background:#fff;color:var(--ink);border-radius:10px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+@media (hover:hover){button:hover{background:var(--ink);color:#fff}}
+button:active{transform:scale(.96)}
+.tabs{display:flex;background:#e6e0d6;border-radius:12px;padding:3px;flex:none}
+.tab{border:none;background:transparent;padding:6px 14px;border-radius:9px;color:var(--muted)}
+@media (hover:hover){.tab:hover{background:rgba(0,0,0,.06);color:var(--ink)}}
+.tab.active,.tab.active:hover{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.sub{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 16px 4px}
+#info{font-size:14px;font-weight:700;display:flex;flex-direction:column;line-height:1.25;min-width:0}
+#info small{font-size:12px;font-weight:400;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{display:flex;gap:8px;align-items:center;flex:none}
+#moves{color:var(--muted);font-size:13px;margin-right:2px;white-space:nowrap}
 .hidden{display:none!important}
-.help{max-width:720px;width:100%;padding:0 20px;color:var(--muted);font-size:14px;margin:0}
-#boardWrap{padding:22px 16px 8px;display:flex;justify-content:center;width:100%}
+.help{padding:2px 16px 0;color:var(--muted);font-size:13px;margin:0;line-height:1.35}
+#boardWrap{flex:1 1 auto;min-height:0;width:100%;max-width:720px;padding:12px 12px 4px;display:flex;align-items:center;justify-content:center}
 #board{display:grid;gap:var(--gap);grid-template-columns:repeat(var(--cols),var(--cell));grid-template-rows:repeat(var(--rows),var(--cell))}
 .slot{border-radius:var(--r);border:2px dashed #cbc3b6;background:rgba(255,255,255,.55);position:relative;transition:transform .12s,border-color .12s}
 .slot.over{border-color:var(--ink);border-style:solid;transform:scale(1.07)}
-.tile{width:var(--cell);height:var(--cell);border-radius:var(--r);border:2px solid var(--ink);cursor:grab;touch-action:none;position:relative;transition:transform .12s,box-shadow .12s,border-color .4s,border-radius .4s}
+.tile{width:var(--cell);height:var(--cell);border-radius:var(--r);border:2px solid var(--ink);cursor:grab;touch-action:none;position:relative;flex:none;transition:transform .12s,box-shadow .12s,border-color .4s,border-radius .4s}
+#bank .tile{width:var(--bt);height:var(--bt);border-radius:var(--br)}
 .slot>.tile{position:absolute;left:-2px;top:-2px}
-.tile:not(.locked):hover{transform:translateY(-2px)}
-.tile.selected{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
+@media (hover:hover){.tile:not(.locked):hover{transform:translateY(-2px)}}
+.tile.selected{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink);transform:translateY(-2px)}
 .tile.locked{cursor:default}
-.tile.locked::after{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:var(--ink);opacity:.7;left:50%;top:50%;transform:translate(-50%,-50%)}
+.tile.locked::after{content:"";position:absolute;width:max(6px,calc(var(--cell)*.15));height:max(6px,calc(var(--cell)*.15));border-radius:50%;background:var(--ink);opacity:.7;left:50%;top:50%;transform:translate(-50%,-50%)}
 .tile.dragging{opacity:.2}
-.ghost{position:fixed;pointer-events:none;z-index:10;margin:0;transform:translate(-50%,-50%) scale(1.12) rotate(-4deg);box-shadow:0 12px 26px rgba(0,0,0,.25)}
-#msg{min-height:24px;font-size:15px;font-weight:600;margin:6px 0 10px;text-align:center}
-#bank{display:flex;flex-wrap:wrap;gap:var(--gap);justify-content:center;align-content:flex-start;width:calc(100% - 32px);max-width:720px;min-height:calc(var(--cell) + 32px);padding:14px;margin:0 16px 28px;border-radius:16px;background:#ebe5dc;border:2px dashed transparent;transition:border-color .12s}
+.ghost{position:fixed;pointer-events:none;z-index:10;margin:0;transform:translate(-50%,-50%) scale(1.15) rotate(-4deg);box-shadow:0 12px 26px rgba(0,0,0,.25)}
+#msg{flex:none;height:22px;line-height:22px;font-size:14px;font-weight:600;margin:2px 0 6px;text-align:center;padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#bank{flex:none;display:flex;flex-wrap:wrap;gap:var(--gap);justify-content:center;align-content:center;width:calc(100% - 24px);max-width:696px;padding:10px;margin:0 12px 12px;border-radius:16px;background:#ebe5dc;border:2px dashed transparent;transition:border-color .12s}
 #bank.over{border-color:var(--ink)}
-#bank:empty::before{content:"Tray empty";color:var(--muted);font-size:14px;align-self:center;margin:auto}
-#board.solved .tile{border-color:rgba(0,0,0,.12);border-radius:6px;animation:pop .5s ease both}
+#bank:empty::before{content:"Tray empty";color:var(--muted);font-size:14px}
+#board.solved .tile{border-color:rgba(0,0,0,.12);border-radius:calc(var(--r)*.6);animation:pop .5s ease both}
 #board.solved .tile.locked::after{opacity:0}
 @keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.16)}100%{transform:scale(1)}}
+@media (max-width:520px){
+  header{padding:12px 12px 2px}
+  h1{font-size:18px;gap:8px}
+  .logo{width:18px;height:18px}
+  .tab{padding:5px 11px;font-size:13px}
+  .sub{padding:6px 12px 2px}
+  button{font-size:13px;padding:5px 10px;border-radius:9px}
+  .help{padding:2px 12px 0;font-size:12px}
+  .help .long{display:none}
+  #boardWrap{padding:10px 8px 2px}
+  #bank{width:calc(100% - 16px);margin:0 8px 8px;padding:8px}
+}
 </style>
 </head>
 <body>
@@ -54,15 +76,15 @@ button:hover{background:var(--ink);color:#fff}
   </div>
 </header>
 <div class="sub">
-  <span id="info"></span>
+  <div id="info"></div>
   <div class="bar">
     <span id="moves">0 moves</span>
     <button id="reset" title="Put all tiles back in the tray">Reset</button>
-    <button id="new">New puzzle</button>
-    <button id="share">Share result</button>
+    <button id="new">New</button>
+    <button id="share">Share</button>
   </div>
 </div>
-<p class="help">Drag tiles from the tray onto the board so each of the three lines becomes a smooth gradient. Tiles with a dot are locked. You can also tap a tile and then tap a slot.</p>
+<p class="help">Make each line a smooth gradient. Tiles with a dot are locked.<span class="long"> Drag tiles, or tap a tile and then a slot.</span></p>
 <div id="boardWrap"><div id="board"></div></div>
 <div id="msg"></div>
 <div id="bank"></div>
@@ -290,8 +312,8 @@ function wrongCount() {
 function updateText() {
   const daily = mode === 'daily';
   $('#info').innerHTML = daily
-    ? `Daily #${dailyNumber(G.date)}<small>New puzzle in ${untilMidnight()} (Amsterdam midnight)</small>`
-    : `Practice<small>A fresh random puzzle every time</small>`;
+    ? `Daily #${dailyNumber(G.date)}<small>Next in ${untilMidnight()}</small>`
+    : `Practice<small>Random puzzles</small>`;
   const w = wrongCount();
   let msg = '';
   if (G.solved) msg = daily ? `Solved today's puzzle in ${G.moves} moves 🎉` : `Solved in ${G.moves} moves 🎉`;
@@ -309,10 +331,59 @@ function tileEl(id) {
   return d;
 }
 
+/* Fit tray and board into the visible screen, no scrolling */
+function sizeLayout() {
+  const root = document.documentElement.style;
+  const vw = document.documentElement.clientWidth;
+  const phone = vw <= 520;
+  const gap = phone ? 4 : 6;
+  root.setProperty('--gap', gap + 'px');
+
+  // Tray: fixed height for the whole puzzle, sized for every movable tile
+  const bank = $('#bank');
+  const pad = phone ? 8 : 10;
+  const inner = bank.clientWidth - 2 * pad - 4;
+  const n = G.tiles.filter(t => !t.locked).length;
+  const cap = phone ? 44 : 50;
+  let rows = 1, bt = 0;
+  for (; rows <= 4; rows++) {
+    const per = Math.ceil(n / rows);
+    bt = Math.floor((inner - (per - 1) * gap) / per);
+    if (bt >= (phone ? 36 : 42) || rows === 4) break;
+  }
+  bt = Math.max(24, Math.min(cap, bt));
+
+  // Board gets whatever space is left. On short screens shrink the tray tiles so the board keeps priority.
+  const wrap = $('#boardWrap'), cs = getComputedStyle(wrap);
+  let cell;
+  for (;;) {
+    bank.style.height = (rows * bt + (rows - 1) * gap + 2 * pad + 4) + 'px';
+    const w = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 4;
+    const h = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4;
+    const cw = (w - (G.W - 1) * gap) / G.W, ch = (h - (G.H - 1) * gap) / G.H;
+    cell = Math.floor(Math.min(cw, ch));
+    if (cell >= bt - 6 || bt <= 24 || cw <= ch) break;   // stop when width, not height, is the limit
+    bt -= 2;
+  }
+  cell = Math.max(12, Math.min(60, cell));   // never larger than the space allows
+  const apply = () => {
+    bank.style.height = (rows * bt + (rows - 1) * gap + 2 * pad + 4) + 'px';
+    root.setProperty('--bt', bt + 'px');
+    root.setProperty('--br', Math.round(bt * 0.2) + 'px');
+    root.setProperty('--cell', cell + 'px');
+    root.setProperty('--r', Math.round(cell * 0.2) + 'px');
+  };
+  apply();
+  // Safety net: if anything still sticks out below the screen, shrink until it fits
+  const body = document.body;
+  for (let i = 0; i < 40 && (body.scrollHeight > body.clientHeight || $('#board').offsetHeight > wrap.clientHeight); i++) {
+    if (bt > 24 && bt > cell) bt -= 2; else if (cell > 12) cell -= 1; else break;
+    apply();
+  }
+}
+
 function render() {
-  const avail = Math.min(window.innerWidth - 32, 640);
-  const cell = Math.max(28, Math.min(58, Math.floor((avail - (G.W - 1) * 6) / G.W)));
-  document.documentElement.style.setProperty('--cell', cell + 'px');
+  sizeLayout();
   const board = $('#board');
   board.style.setProperty('--cols', G.W);
   board.style.setProperty('--rows', G.H);
@@ -423,9 +494,12 @@ $('#share').addEventListener('click', async () => {
   const btn = $('#share');
   try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied!'; }
   catch { window.prompt('Copy your result:', text); }
-  setTimeout(() => btn.textContent = 'Share result', 1500);
+  setTimeout(() => btn.textContent = 'Share', 1500);
 });
-window.addEventListener('resize', () => G && render());
+window.addEventListener('resize', () => G && !drag && render());
+if (window.visualViewport) visualViewport.addEventListener('resize', () => G && !drag && render());
+// iOS: stop the page from rubber-banding while dragging a tile
+document.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });
 
 // Tick: countdown, and roll over to the new daily puzzle at Amsterdam midnight
 setInterval(() => {
