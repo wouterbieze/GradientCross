@@ -13,7 +13,8 @@
 <style>
 :root{--bg:#f6f3ee;--ink:#1d1b19;--muted:#7a746c;--cell:52px;--bt:46px;--gap:6px;--r:10px;--br:9px}
 *{box-sizing:border-box}
-html{height:100%;overflow:hidden;-webkit-text-size-adjust:100%}
+html{height:100%;overflow:hidden;-webkit-text-size-adjust:100%;touch-action:manipulation}
+*{touch-action:manipulation}
 body{margin:0;position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--ink);font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 header,.sub,.help{width:100%;max-width:720px;flex:none}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 16px 4px}
@@ -540,6 +541,14 @@ window.addEventListener('resize', () => G && !drag && render());
 if (window.visualViewport) visualViewport.addEventListener('resize', () => G && !drag && render());
 // iOS: stop the page from rubber-banding while dragging a tile
 document.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });
+// iOS: block double-tap zoom (second tap within 350 ms). Buttons are left alone so they always respond.
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => {
+  const now = Date.now();
+  if (now - lastTouchEnd < 350 && !e.target.closest('button')) e.preventDefault();
+  lastTouchEnd = now;
+}, { passive: false });
+document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
 
 // Tick: countdown, and roll over to the new daily puzzle at Amsterdam midnight
 setInterval(() => {
